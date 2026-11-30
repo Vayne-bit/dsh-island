@@ -138,6 +138,22 @@ dsh plugin --profile desktop add dsh-island-overlay
 
 ## 版本说明
 
+### 0.3.5
+
+**新增**
+
+- 声明 `engines.dsh`：`>=0.2.1-rc.1 <0.2.3-0 || >=0.2.2-rc.1 <0.2.3-0`。
+  在此之前没有兼容范围，装到不兼容的 DSH 上不会报错，只是设置卡片静默变空白；
+  现在版本不对会在安装/市场里被明确拒绝。
+
+  已验证的宿主 API（`approval/request`、`user-questions/request`、`sessionTitle`、
+  `session/event`、`turn/end` 各 reason）在 0.2.1-rc.5、0.2.2-rc.5、0.2.3-alpha.3 三个版本
+  逐项比对无变化，但 **0.2.3 未实跑**：其 `@deepseek-ai/dsh-client-ui-primitives` 把组件从
+  根入口搬到了 `./client` 子路径，设置卡片可能失效。所以 0.2.3 暂时挡在范围外，
+  等实测通过再放宽。
+
+  范围写法必须带显式预发布分支：`>=0.2.1-rc.1 <0.3.0` 这种会静默排除 `0.2.2-rc.5`。
+
 ### 0.3.4
 
 **修复**
