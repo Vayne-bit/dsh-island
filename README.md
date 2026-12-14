@@ -138,6 +138,30 @@ dsh plugin --profile desktop add dsh-island-overlay
 
 ## 版本说明
 
+### 0.3.6
+
+**修复**
+
+- `engines.dsh` 放宽到覆盖 DSH 0.3.x：`>=0.2.1-rc.1 <0.2.3-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-0 <0.4.0-0`。
+  0.3.5 的范围停在 `<0.2.3-0`，DSH 升到 0.3.0 后市场会判为不兼容、直接拒绝安装。
+
+  0.3.0 逐项比对过：`approval/request`、`user-questions/request` 两个 waterfall 的
+  `(req, next)` 签名、`session/event`、`session/disposed`、`ctx.sessionTitle.get(session)`、
+  `ctx.webServer.register({kind:'exact',...})` 全部未变；13 个核心会话事件变体、
+  `TurnEndReason` 也都在。`dsh-client-ui-primitives` 的包根虽然变成了空 `apply()`
+  （组件搬到 `./client`），但 0.3.0 保留了浏览器端 `require('<包名>')` 等价于
+  `require('<包名>/client')` 的兼容承诺，`Button`/`Switch`/`SegmentedControl` 都在，
+  设置卡片不受影响。`lib/client.js` 也没用到 React 19 移除的 API。
+
+  新增 `test.mjs` 里的 `engines.dsh` 断言，钉住三件事：老的 `0.2.1-rc.5`/`0.2.2-rc.5`
+  不能被挤掉、`0.3.x` 全系列（含 prerelease）能装、`0.4.x` 挡住。
+
+  **0.3.0 未实跑**，以上是读源码与官方升级指南得出的结论；实际装到 0.3.0 上如果
+  设置卡片或气泡有异常，请回报。
+
+  注意放宽范围时别写成 `>=0.2.1-rc.1 <0.4.0-0`：那会静默排除 `0.2.2-rc.5`，
+  只能追加分支。`test.mjs` 已经守住这一条。
+
 ### 0.3.5
 
 **新增**

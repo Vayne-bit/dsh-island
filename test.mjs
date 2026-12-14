@@ -58,6 +58,59 @@ const driveForeground = () => {
 const logLines = (file, needle) =>
   (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').split(/\r?\n/).filter(l => l.includes(needle))
 
+// ── engines.dsh 自检 ──
+// 版本范围是唯一「改错也不报错、只静默拒绝安装」的地方：写 `>=0.2.1-rc.1 <0.3.0`
+// 会把 0.2.2-rc.5 一起排除掉。这里不引 semver 依赖，用最小实现守住两条底线：
+// 老宿主不被丢掉、新宿主能装进来。
+const parseVer = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(v).trim())
+  if (!m) throw new Error('bad version ' + v)
+  return { nums: [+m[1], +m[2], +m[3]], pre: m[4] ? m[4].split('.') : [] }
+}
+const cmpPre = (a, b) => {
+  if (!a.length && !b.length) return 0
+  if (!a.length) return 1
+  if (!b.length) return -1
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i >= a.length) return -1
+    if (i >= b.length) return 1
+    const xn = /^\d+$/.test(a[i]), yn = /^\d+$/.test(b[i])
+    if (xn && yn) { if (+a[i] !== +b[i]) return +a[i] < +b[i] ? -1 : 1; continue }
+    if (xn !== yn) return xn ? -1 : 1
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
+  }
+  return 0
+}
+const cmpVer = (a, b) => {
+  const x = parseVer(a), y = parseVer(b)
+  for (let i = 0; i < 3; i++) if (x.nums[i] !== y.nums[i]) return x.nums[i] < y.nums[i] ? -1 : 1
+  return cmpPre(x.pre, y.pre)
+}
+const inRange = (v, range) => String(range).split('||').some(alt =>
+  alt.trim().split(/\s+/).filter(Boolean).every(token => {
+    const m = /^(>=|<=|>|<|=)?(.+)$/.exec(token)
+    const c = cmpVer(v, m[2])
+    return m[1] === '>=' ? c >= 0 : m[1] === '<=' ? c <= 0 : m[1] === '>' ? c > 0 : m[1] === '<' ? c < 0 : c === 0
+  }))
+
+{
+  const { engines } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+  const range = engines && engines.dsh
+  assert(typeof range === 'string' && range.trim(), 'package.json 声明 engines.dsh')
+  // 老宿主：当前这条发布线必须还在范围内，放宽不能把它们挤掉
+  for (const v of ['0.2.1-rc.5', '0.2.2-rc.5']) {
+    assert(inRange(v, range), `engines.dsh 仍覆盖 ${v}（放宽时别丢掉已发布的宿主）`)
+  }
+  // 新宿主：0.3.x 全系列（含 prerelease）都要能装，否则市场直接拒绝
+  for (const v of ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0', '0.3.1', '0.3.99']) {
+    assert(inRange(v, range), `engines.dsh 覆盖 ${v}`)
+  }
+  // 上界要挡住下一个大版本，别声称支持没验过的 0.4
+  for (const v of ['0.4.0-alpha.1', '0.4.0']) {
+    assert(!inRange(v, range), `engines.dsh 不覆盖 ${v}（未验证的大版本）`)
+  }
+}
+
 assert(plugin.name === 'dsh-island-overlay', 'plugin name')
 
 fire('turn/start', {})
